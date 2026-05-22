@@ -4,7 +4,7 @@ import jwt from 'jsonwebtoken';
 import cors from 'cors';
 import dotenv from 'dotenv';
 import cookieParser from 'cookie-parser';
-import pkg from './generated/mongo/index.js';
+import pkg from './generated/postgres/index.js';
 
 dotenv.config();
 
