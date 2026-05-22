@@ -1,0 +1,52 @@
+body {
+  background: #eef2f7;
+  margin: 0;
+  min-height: 100vh;
+  color: #212529;
+}
+
+.app-container {
+  background: #eef2f7;
+}
+
+.auth-card,
+.todos-card {
+  border: none;
+  border-radius: 16px;
+}
+
+.auth-card {
+  overflow: hidden;
+}
+
+.auth-card .card-body,
+.todos-card .card-body {
+  padding: 2rem;
+}
+
+.todo-completed {
+  text-decoration: line-through;
+  color: #6c757d;
+}
+
+.list-group-item {
+  border: none;
+  border-radius: 0.75rem;
+  margin-bottom: 0.75rem;
+}
+
+.list-group-item:last-child {
+  margin-bottom: 0;
+}
+
+.form-check-input {
+  width: 1.1rem;
+  height: 1.1rem;
+}
+
+@media (max-width: 575.98px) {
+  .auth-card .card-body,
+  .todos-card .card-body {
+    padding: 1.5rem;
+  }
+}

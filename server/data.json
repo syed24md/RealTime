@@ -1,0 +1,19 @@
+{
+  "users": [
+    {
+      "id": "1779364978348",
+      "email": "syed123@gmail.com",
+      "password": "$2b$10$cJj3.qLTb.5.hkTekCjP/OgzjmU/nEbSNEMLvkzSvKBLlI03GVJvi",
+      "createdAt": "2026-05-21T12:02:58.348Z"
+    }
+  ],
+  "todos": [
+    {
+      "id": "1779365005941",
+      "title": "be a proper developer",
+      "completed": false,
+      "userId": "1779364978348",
+      "createdAt": "2026-05-21T12:03:25.941Z"
+    }
+  ]
+}
