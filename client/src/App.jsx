@@ -4,47 +4,39 @@ import { toast, Toaster } from 'react-hot-toast'
 import './App.css'
 
 const api = axios.create({ 
-  baseURL: 'http://localhost:4000',
+  baseURL: '/api',
   withCredentials: true 
 })
 
+// Add token to requests if it exists in storage
+const token = localStorage.getItem('token');
+if (token) {
+  api.defaults.headers.common.authorization = `Bearer ${token}`;
+}
+
 // Interceptor to handle token expiration
 api.interceptors.response.use(
-  (response) => response,
-  async (error) => {
-    const originalRequest = error.config;
-    if (error.response?.status === 401 && !originalRequest._retry) {
-      originalRequest._retry = true;
-      try {
-        const res = await api.post('/auth/refresh');
-        const { accessToken } = res.data;
-        api.defaults.headers.common.authorization = `Bearer ${accessToken}`;
-        return api(originalRequest);
-      } catch (err) {
-        window.location.reload(); // Logout user if refresh fails
-      }
-    }
-    return Promise.reject(error);
-  }
+  (response) => response
 );
 
 function AuthForm({ onAuth }) {
   const [isLogin, setIsLogin] = useState(true)
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
+  const [showPassword, setShowPassword] = useState(false)
 
   async function submit(e) {
     e.preventDefault()
     try {
       const url = isLogin ? '/auth/login' : '/auth/signup'
       const res = await api.post(url, { email, password })
-      const { accessToken, refreshToken, user } = res.data
+      const { accessToken, user } = res.data
+      localStorage.setItem('token', accessToken)
       api.defaults.headers.common.authorization = `Bearer ${accessToken}`
-      // store refresh token in localStorage for refresh fallback
-      if (refreshToken) localStorage.setItem('refreshToken', refreshToken)
       onAuth(user);
       toast.success(isLogin ? 'Welcome back!' : 'Account created!');
     } catch (err) {
+      console.error('Auth Request failed:', err.response?.data || err.message);
       toast.error(err.response?.data?.message || 'Authentication failed')
     }
   }
@@ -67,14 +59,23 @@ function AuthForm({ onAuth }) {
           </div>
           <div className="mb-3">
             <label className="form-label">Password</label>
-            <input
-              type="password"
-              className="form-control"
-              placeholder="Enter password"
-              value={password}
-              onChange={e => setPassword(e.target.value)}
-              required
-            />
+            <div className="input-group">
+              <input
+                type={showPassword ? 'text' : 'password'}
+                className="form-control"
+                placeholder="Enter password"
+                value={password}
+                onChange={e => setPassword(e.target.value)}
+                required
+              />
+              <button
+                className="btn btn-outline-secondary"
+                type="button"
+                onClick={() => setShowPassword(!showPassword)}
+              >
+                {showPassword ? 'Hide' : 'Show'}
+              </button>
+            </div>
           </div>
           <button type="submit" className="btn btn-primary w-100">
             {isLogin ? 'Login' : 'Sign Up'}
@@ -178,27 +179,37 @@ function Todos({ user, onLogout }) {
 
 export default function App() {
   const [user, setUser] = useState(null)
+  const [loading, setLoading] = useState(true)
 
   useEffect(() => {
-    // Try to refresh token on mount to see if user is already logged in via cookie
-    const storedRefresh = localStorage.getItem('refreshToken')
-    const body = storedRefresh ? { refreshToken: storedRefresh } : {}
-    api.post('/auth/refresh', body)
-      .then(res => {
-        const { accessToken } = res.data;
-        api.defaults.headers.common.authorization = `Bearer ${accessToken}`;
-        const payload = JSON.parse(atob(accessToken.split('.')[1]));
-        setUser({ id: payload.id, email: payload.email });
-      })
-      .catch(() => setUser(null));
+    const initAuth = async () => {
+      const savedToken = localStorage.getItem('token');
+      if (!savedToken) {
+        setLoading(false);
+        return;
+      }
+      try {
+        const res = await api.get('/auth/me');
+        setUser(res.data.user);
+      } catch (err) {
+        localStorage.removeItem('token');
+        delete api.defaults.headers.common.authorization;
+      } finally {
+        setLoading(false);
+      }
+    };
+    initAuth();
   }, [])
 
   async function handleLogout() {
-    await api.post('/auth/logout')
+    localStorage.removeItem('token')
     delete api.defaults.headers.common.authorization
-    localStorage.removeItem('refreshToken')
     setUser(null)
     toast('Logged out');
+  }
+
+  if (loading) {
+    return null
   }
 
   return (
