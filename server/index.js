@@ -5,6 +5,8 @@ import cors from 'cors';
 import dotenv from 'dotenv';
 import cookieParser from 'cookie-parser';
 import pkg from './generated/postgres/index.js';
+import { createServer } from 'http';
+import { Server } from 'socket.io';
 
 dotenv.config();
 
@@ -15,7 +17,7 @@ const prisma = new pkg.PrismaClient({
 const app = express();
 
 const corsOptions = {
-  origin: 'http://localhost:5173',
+  origin: ['http://localhost:5173', 'http://localhost:5174', 'http://localhost:5175'],
   credentials: true,
 };
 app.set('trust proxy', 1);
@@ -30,17 +32,79 @@ process.on('unhandledRejection', (reason, promise) => {
 
 async function startServer() {
   try {
-    console.log('Attempting to connect to MongoDB...');
+    console.log('Attempting to connect to Postgres...');
     await prisma.$connect();
-    console.log('✅ MongoDB connected successfully via Prisma.');
+    console.log('✅ Postgres connected successfully via Prisma.');
   } catch (error) {
-    console.error('❌ Failed to connect Prisma to MongoDB. Ensure MongoDB is running.');
+    console.error('❌ Failed to connect Prisma to Postgres. Ensure Postgres is running.');
     console.error('Error Details:', error.message);
     process.exit(1);
   }
 
   const PORT = process.env.PORT || 4000;
-  app.listen(PORT, () => console.log(`Server listening on http://localhost:${PORT}`));
+  const httpServer = createServer(app);
+  
+  // Initialize Socket.io with CORS support
+  const io = new Server(httpServer, {
+    cors: {
+      origin: ['http://localhost:5173', 'http://localhost:5174', 'http://localhost:5175'],
+      credentials: true,
+    },
+  });
+
+  // Socket.io authentication middleware
+  io.use((socket, next) => {
+    const token = socket.handshake.auth.token;
+    if (!token) return next(new Error('Authentication required'));
+
+    try {
+      const payload = jwt.verify(token, ACCESS_SECRET);
+      socket.user = payload;
+      next();
+    } catch (err) {
+      next(new Error('Invalid token'));
+    }
+  });
+
+  // Socket.io connection and chat events
+  io.on('connection', (socket) => {
+    console.log(`User connected: ${socket.user.email} (${socket.id})`);
+
+    // Join default chat room
+    const chatRoom = 'general';
+    socket.join(chatRoom);
+    io.to(chatRoom).emit('user-joined', {
+      user: socket.user.email,
+      message: `${socket.user.email} joined the chat`,
+      timestamp: new Date(),
+    });
+
+    // Handle incoming messages
+    socket.on('send-message', async (data) => {
+      const message = {
+        id: Date.now(),
+        userId: socket.user.id,
+        userEmail: socket.user.email,
+        text: data.text,
+        timestamp: new Date(),
+      };
+
+      // Broadcast message to all users in the room
+      io.to(chatRoom).emit('receive-message', message);
+    });
+
+    // Handle user disconnect
+    socket.on('disconnect', () => {
+      console.log(`User disconnected: ${socket.user.email}`);
+      io.to(chatRoom).emit('user-left', {
+        user: socket.user.email,
+        message: `${socket.user.email} left the chat`,
+        timestamp: new Date(),
+      });
+    });
+  });
+
+  httpServer.listen(PORT, () => console.log(`Server listening on http://localhost:${PORT}`));
 }
 
 startServer();
@@ -86,7 +150,7 @@ app.post('/auth/signup', async (req, res) => {
     // Handle specific Prisma error for missing Replica Set
     if (error.code === 'P2031') {
       return res.status(500).json({ 
-        message: 'Database configuration error: MongoDB must be running as a replica set to perform transactions.' 
+        message: 'Database configuration error: Postgres must be running as a replica set to perform transactions.' 
       });
     }
 
@@ -180,9 +244,9 @@ app.delete('/todos/:id', authMiddleware, async (req, res) => {
 
 app.get('/realtime', async (req, res) => {
   try {
-    // Executes a ping command to verify connectivity with the MongoDB instance
+    // Executes a ping command to verify connectivity with the Postgres instance
     await prisma.$runCommandRaw({ ping: 1 });
-    res.json({ status: 'success', message: 'Prisma is successfully connected to MongoDB.' });
+    res.json({ status: 'success', message: 'Prisma is successfully connected to Postgres.' });
   } catch (error) {
     console.error('Database connection test failed:', error);
     res.status(500).json({ status: 'error', message: 'Could not connect to the database.', error: error.message });

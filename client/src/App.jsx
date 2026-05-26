@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react'
 import axios from 'axios'
 import { toast, Toaster } from 'react-hot-toast'
 import './App.css'
+import Chat from './Chat'
 
 const api = axios.create({ 
   baseURL: '/api',
@@ -180,6 +181,7 @@ function Todos({ user, onLogout }) {
 export default function App() {
   const [user, setUser] = useState(null)
   const [loading, setLoading] = useState(true)
+  const [view, setView] = useState('home') // 'home' | 'chat'
 
   useEffect(() => {
     const initAuth = async () => {
@@ -216,13 +218,29 @@ export default function App() {
     <div className="app-container py-5 bg-light min-vh-100">
       <Toaster position="top-right" />
       <div className="container">
-        <div className="text-center mb-4">
-          <h1 className="display-6">Realtime Todo App</h1>
-          <p className="text-secondary">Login, sign up, and manage your todos with JWT authentication.</p>
+        <div className="d-flex justify-content-between align-items-center mb-4">
+          <div>
+            <h1 className="display-6 mb-0">💬 Real-time Chat App</h1>
+            <p className="text-secondary mb-0">Multi-user chat with real-time messaging and Socket.io</p>
+          </div>
+          <div>
+            <button className="btn btn-outline-primary me-2" onClick={() => setView('home')}>
+              Home
+            </button>
+            <button className="btn btn-primary" onClick={() => setView('chat')}>💬 Chat</button>
+          </div>
         </div>
         <div className="row justify-content-center">
-          <div className="col-xl-6 col-lg-7 col-md-9">
-            {user ? <Todos user={user} onLogout={handleLogout} /> : <AuthForm onAuth={u => setUser(u)} />}
+          <div className="col-xl-8 col-lg-9 col-md-11">
+            {view === 'chat' ? (
+              <Chat user={user} onBack={() => setView('home')} />
+            ) : (
+              <div className="row justify-content-center">
+                <div className="col-xl-6 col-lg-7 col-md-9">
+                  {user ? <Todos user={user} onLogout={handleLogout} /> : <AuthForm onAuth={u => setUser(u)} />}
+                </div>
+              </div>
+            )}
           </div>
         </div>
       </div>
